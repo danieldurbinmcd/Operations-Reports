@@ -5201,19 +5201,21 @@ window.updateDetailTrendRow = function(nsn) {
 // Trigger: composite stagnant or declining (net change ≤ +0.02 while below 1.00)
 // for 3+ consecutive weeks in any daypart
 window.computeInterventionFlag = function(nsn) {
-  // Director Watch List triggers on WEEKLY composite only — 3+ consecutive declining weeks
+  // Director Watch List triggers on WEEKLY composite only: three consecutive declining weeks
+  // (three straight drops across the last four weeks of scores), every week below 1.00.
   var result = { flagged: false, weekly: null, weekday: null, weekend: null };
-  if (!HISTORY || HISTORY.length < 3) return result;
-  var comps = HISTORY.map(function(w) {
+  var src = (typeof HISTORY_ALL !== 'undefined' && HISTORY_ALL && HISTORY_ALL.length) ? HISTORY_ALL : HISTORY;
+  if (!src || src.length < 4) return result;
+  var comps = src.slice(-4).map(function(w) {
     return w.data && w.data[nsn] ? w.data[nsn].composite : null;
-  }).filter(function(v) { return v !== null && v !== undefined; });
-  if (comps.length < 3) return result;
-  var flagWeeks = 0;
+  });
+  if (comps.some(function(v) { return v === null || v === undefined; })) return result;
+  var drops = 0;
   for (var i = comps.length - 1; i >= 1; i--) {
     var curr = comps[i], prev = comps[i-1];
-    if (curr < 1.00 && prev < 1.00 && (curr - prev) < -0.0005) { flagWeeks++; } else break;
+    if (curr < 1.00 && prev < 1.00 && (curr - prev) < -0.0005) { drops++; } else break;
   }
-  if (flagWeeks >= 2) { result.flagged = true; result.weekly = flagWeeks + 1; }
+  if (drops >= 3) { result.flagged = true; result.weekly = drops; }
   return result;
 };
 
